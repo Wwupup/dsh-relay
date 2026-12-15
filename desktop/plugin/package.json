@@ -1,0 +1,24 @@
+{
+  "name": "dsh-bundle-relay-pairing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在本机 Harness 桌面窗口核对并审批手机配对申请",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {"patch": "./cordis.patch.yml"},
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-remote-connection",
+        "@deepseek-ai/dsh-api-remote-access",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

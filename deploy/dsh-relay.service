@@ -1,0 +1,27 @@
+[Unit]
+Description=DSH Relay gateway (loopback only)
+After=network.target
+
+[Service]
+Type=simple
+User=dsh-relay
+Group=dsh-relay
+WorkingDirectory=/var/lib/dsh-relay
+ExecStart=/usr/local/bin/relay-server serve /var/lib/dsh-relay/server.toml
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dsh-relay
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

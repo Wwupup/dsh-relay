@@ -1,0 +1,40 @@
+<script>
+// Use Harness's own pairing component. It owns the request, cancellation,
+// polling, session cookie and navigation. Never supply a login token.
+(() => {
+    if (location.hash || location.search) return;
+    const style = document.createElement('style');
+    style.textContent = '#auth-card{visibility:hidden}';
+    document.head.append(style);
+    const restore = () => style.remove();
+    const timer = setTimeout(restore, 5000);
+    document.addEventListener('DOMContentLoaded', () => {
+        clearTimeout(timer);
+        restore();
+        const method = document.querySelector('dsh-device-pairing');
+        const start = method?.querySelector('button#auth-pair-request');
+        const panel = method?.querySelector('#auth-pair-panel');
+        if (!start || start.disabled || !panel?.hidden || !method.querySelector('#auth-pair-cancel')) return;
+        start.click();
+        if (panel.hidden) return;
+        document.title = document.getElementById('title').textContent = '请在电脑上确认连接';
+        document.getElementById('description').textContent = '打开电脑上的 Harness，在右下角核对配对码，一致后点「批准」。没看到？打开「设置 → 手机连接」。';
+        style.textContent = `#token-form, #auth-pair-title, .dsh-device-pairing-hint {display:none!important}
+            dsh-device-pairing:has(#auth-pair-panel:is([data-state=creating],[data-state=waiting],[data-state=checking],[data-state=cancelling])) #auth-pair-request {display:none!important}
+            .dsh-device-pairing-code {font-size:clamp(24px,8vw,34px);letter-spacing:.08em}`;
+        document.head.append(style);
+        // Cancellation, rejection or a changed upstream UI never triggers a second attempt.
+        const update = () => {
+            const state = panel.dataset.state;
+            if (!panel.hidden && !['denied','expired','error'].includes(state)) return;
+            document.getElementById('title').textContent = '尚未连接电脑';
+            document.getElementById('description').textContent = '返回设备列表即可重新连接。';
+            observer.disconnect();
+            restore();
+        };
+        const observer = new MutationObserver(update);
+        observer.observe(panel,{attributes:true, attributeFilter:['hidden','data-state']});
+        update();
+    }, {once:true});
+})();
+</script>

@@ -1,0 +1,26 @@
+[workspace]
+members = ["core"]
+resolver = "2"
+
+[package]
+name = "dsh-mobile"
+version = "0.5.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+name = "dsh_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", default-features = false, features = ["wry", "compression"] }
+relay-mobile-core = { path = "core" }
+
+[profile.release]
+strip = true
+opt-level = "s"
+panic = "abort"
+

@@ -1,0 +1,21 @@
+[package]
+name = "relay-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures-util.workspace = true
+http.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rand.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+yamux.workspace = true
+common.workspace = true
+tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots", "connect"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }

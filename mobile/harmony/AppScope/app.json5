@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "tech.wwupup.dshrelay",
+    "vendor": "wwupup",
+    "versionCode": 500,
+    "versionName": "0.5.0",
+    "icon": "$media:icon",
+    "label": "$string:app_name"
+  }
+}

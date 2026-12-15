@@ -1,0 +1,21 @@
+DSH Relay
+Copyright 2026 DSH Relay contributors
+
+This is an independent client and relay project. DeepSeek Harness itself is
+not distributed in this repository. The application identifiers are used for
+packaging and do not imply endorsement by DeepSeek.
+
+Third-party components in this source tree:
+
+* jsQR (https://github.com/cozmo/jsQR), by the jsQR contributors, Apache-2.0.
+  Bundled decoder: mobile/web/jsqr/jsQR.js. Its license is retained alongside it.
+* Gradle Wrapper (https://github.com/gradle/gradle), Apache-2.0.
+  The wrapper scripts retain their original notices. The Android project
+  pins the distribution checksum and uses the Gradle 9.9.2 wrapper JAR.
+* Tauri (https://github.com/tauri-apps/tauri), the Tauri contributors.
+  Adapted Android project scaffolding under mobile/src-tauri/gen/android
+  is used under the Apache-2.0 option of its dual license.
+
+The Apache License 2.0 is reproduced in LICENSE. Dependencies fetched during
+builds retain their own licenses. Verify their distribution requirements
+before redistributing compiled applications.

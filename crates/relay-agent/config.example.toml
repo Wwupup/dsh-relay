@@ -1,0 +1,8 @@
+# 直接使用 provision 生成的 agent-home.toml；只改实际的 DSH Web 端口即可。
+gateway = "203.0.113.10"
+device = "home"
+agent_token = "<same 64 hex digits as server devices.home>"
+dsh_port = 8080
+
+# 桌面插件已安装时设为 true，跟随桌面 Host 的实际端口，忽略上方固定端口。
+desktop = false

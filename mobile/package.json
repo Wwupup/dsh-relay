@@ -1,0 +1,12 @@
+{
+  "name": "dsh-mobile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "playwright": "1.65.1"
+  }
+}

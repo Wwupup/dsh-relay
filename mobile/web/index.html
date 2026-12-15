@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6fc" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#101524" media="(prefers-color-scheme:dark)">
+<meta name="robots" content="noindex,nofollow">
+<title>DSH · 远程访问</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="board.css">
+</head>
+<body><main>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <defs><linearGradient id="b" x2=".78" y2="1"><stop stop-color="#4e72ff"/><stop offset="1" stop-color="#1736c8"/></linearGradient></defs>
+  <rect width="128" height="128" rx="30" fill="url(#b)"/>
+  <g stroke="#fff" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M61 83H37q-8 0-8-8V45q0-8 8-8h46q8 0 8 8v4M55 85v7m-9 1h16"/>
+    <rect x="74" y="60" width="27" height="40" rx="6"/><path d="M86 91h3" stroke-width="4"/>
+    <path stroke="#70ffe5" d="m45 54 7 7-7 7"/>
+  </g>
+</svg>
+DSH Relay</div><button class="quiet" id="signout" hidden>退出登录</button></header>
+<div role="alert" id="notice"></div>
+<button class="secondary wide" id="retry" hidden>重新连接</button>
+<section id="auth" class="panel" hidden>
+  <div id="pairing">
+    <h1>配对这台设备</h1>
+    <p>在电脑上运行配对命令或打开 pair.cmd，然后扫描二维码。</p>
+    <button id="scan" class="wide"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V4q0-1 1-1h4m8 0h4q1 0 1 1v4m0 8v4q0 1-1 1h-4m-8 0H4q-1 0-1-1v-4M4 12h16"/></svg> 扫码配对</button>
+    <details id="manual"><summary>无法扫码？手动输入配对码</summary>
+    <form id="pairForm" autocomplete="off"><input id="pin" aria-label="配对码" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10 位数字" required><button>配对</button></form></details>
+    <p id="pairHelp">扫码即授权，仅在自己的设备上操作。</p>
+  </div>
+  <div id="waiting" hidden aria-live="polite"><h2>请在电脑上确认</h2><p>安全码一致时，在电脑上输入 Y 并回车。</p><strong id="security"></strong><p>等待确认 · 最长 90 秒</p></div>
+  <div id="known" hidden><h1>欢迎回来</h1><p>这台设备已配对。</p><button id="keyLogin" class="wide">用本机密钥登录</button></div>
+</section>
+<section id="board" hidden>
+  <div class="tools"><h1>我的设备</h1><button id="refresh" class="quiet">刷新</button></div>
+  <p id="summary" aria-live="polite"></p><div id="list"></div>
+  <p id="deviceHelp">点「···」可紧急断开或重新启用电脑。</p>
+  <p id="trustInfo"></p>
+  <p id="timing" hidden></p>
+</section>
+<template id="device">
+  <article class="row">
+    <div class="computer"><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M12 17v4m-4 0h8"/></svg></div>
+    <div class="name"><strong></strong><span class="status"></span></div>
+    <form method="post" hidden><input type="hidden" name="ticket"><button>连接</button></form>
+    <button class="quiet more" aria-haspopup="dialog">···</button>
+  </article>
+</template>
+<dialog id="control" aria-labelledby="question">
+  <h2 id="question"></h2><p id="detail"></p>
+  <div class="tools"><button id="cancel" class="secondary" autofocus>取消</button><button id="apply"></button></div>
+</dialog>
+<dialog id="scanner"><h2 id="scanTitle">扫码配对</h2><video id="video" playsinline muted></video><p id="scanHint"></p><button class="secondary wide" id="stopScan">取消</button></dialog>
+<footer id="foot">正在连接网关…</footer>
+</main><script src="gateway.js"></script><script src="app.js"></script><script src="keys.js"></script></body></html>

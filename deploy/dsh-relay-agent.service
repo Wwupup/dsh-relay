@@ -1,0 +1,12 @@
+[Unit]
+Description=DSH Relay agent for the signed-in user
+
+[Service]
+ExecStart=%h/.dsh-relay/relay-agent
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
