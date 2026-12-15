@@ -123,8 +123,9 @@ jobs:
       - name: Universal ARM64 APK (no signing credentials)
         run: |
           rustup target add aarch64-linux-android
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.0.12077973'
-          export NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+          # ubuntu-24.04 ships SDK 37.0, Build Tools 37 and a compatible NDK.
+          # Use its exported path instead of relying on sdkmanager being on PATH.
+          export NDK_HOME="$ANDROID_NDK_HOME"
           bash mobile/build-android.sh --unsigned
           test ! -s mobile/gateway.txt
           git diff --exit-code -- mobile/src-tauri/Cargo.lock
