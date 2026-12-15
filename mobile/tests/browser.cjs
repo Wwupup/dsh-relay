@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const ip = '192.0.2.111';
 // No external DNS, trusted root or device required. The browser sees distinct HTTPS
 // origins while this transport replaces the TLS edge with a loopback-only forward.
-async function edge(cdp,{requestId,request:req,resourceType}) {
+async function edge(cdp,{requestId,request:req,resourceType},universal=false) {
   const u = new URL(req.url);
   function fulfill(responseCode,headers,bytes) {
     const responseHeaders = Object.entries(headers).map(([name,value]) => ({name,value}));
@@ -14,9 +14,23 @@ async function edge(cdp,{requestId,request:req,resourceType}) {
   }
   if (u.hostname === 'tauri.localhost') {
     const name = u.pathname === '/' ? 'index.html' : u.pathname.slice(1);
+    if (name === 'pin') {
+      const headers = new Headers(req.headers);
+      assert.equal(headers.get('x-relay-gateway'),ip);
+      return fulfill(200,{'content-type':'text/plain'},Buffer.from('ok'));
+    }
+    if (universal && name === 'gateway.js') {
+      // Allow only our TEST-NET fixture in addition to the production policy.
+      const script = `const fixedIP = '';
+        document.addEventListener('DOMContentLoaded', () => {
+          const accepts = publicIPv4;
+          publicIPv4 = value => value === '${ip}' || accepts(value);
+        });`;
+      return fulfill(200,{'content-type':'application/javascript'},Buffer.from(script));
+    }
     assert(['index.html', 'board.css','theme.css','gateway.js','keys.js','app.js','jsqr/jsQR.js'].includes(name));
     const mime = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml'};
-    return fulfill(200,{'content-type':mime[path.extname(name)]},name === 'gateway.js' ? Buffer.from(`const gateway = 'https://${ip}';`) : require('node:fs').readFileSync(path.join(__dirname, '../web', name)));
+    return fulfill(200,{'content-type':mime[path.extname(name)]},name === 'gateway.js' ? Buffer.from(`const fixedIP = '${ip}';`) : require('node:fs').readFileSync(path.join(__dirname, '../web', name)));
   }
   assert.equal(u.hostname, ip);
   const headers = {...req.headers, host:u.hostname, 'x-real-ip':'192.0.2.1', 'x-forwarded-proto':'https'};
@@ -41,6 +55,67 @@ function consoleCommand(command) {
   const lines = require('node:readline').createInterface({input:socket})[Symbol.asyncIterator]();
   socket.write(command+'\n');
   return {send:line=>socket.write(line+'\n'), read:async ()=>(await lines.next()).value};
+}
+async function universalPair(browser) {
+  const page = await browser.newPage({viewport:{width:320,height:680}});
+  page.setDefaultTimeout(5000);
+  const cdp = await page.context().newCDPSession(page);
+  const remote = [];
+  page.on('pageerror',err=>console.error(err.message));
+  if (process.env.TRACE_UI) page.on('response',r=>console.log('universal',r.status(),r.url()));
+  cdp.on('Fetch.requestPaused', event => {
+    const url = new URL(event.request.url);
+    if (url.hostname !== 'tauri.localhost') remote.push(url.pathname);
+    return edge(cdp,event,true);
+  });
+  await cdp.send('Fetch.enable');
+  await page.goto('https://tauri.localhost/');
+  await page.waitForSelector('#scan');
+  const qr = consoleCommand('PAIR3');
+  const payload = (await qr.read()).split(' ')[1];
+  const scan = text => page.evaluate(text => enroll(scanPayload(text)),text);
+  for (const bad of ['127.0.0.1','10.2.3.4','169.254.169.254','192.168.1.2','100.64.0.1',
+    '172.20.1.2','255.0.0.1','0.0.0.0','08.8.8.8','8.8.8.8:443','8.8.8.8@host','8.8.8.256','8.8.8.8/']) {
+    assert.equal(await page.evaluate(text => scanPayload(text),payload.replace(ip,bad)),null);
+  }
+  await scan('DSH2:'+payload.split(':')[2]);
+  assert.equal(await page.inputValue('#address'),'');
+  await page.fill('#address','127.0.0.1');
+  await page.click('#bind button:last-child');
+  await page.waitForSelector('#invalid');
+  await page.click('#decline');
+  await scan(payload);
+  assert.equal(await page.inputValue('#address'),ip);
+  await page.click('#decline');
+  await page.evaluate(()=>dispatchEvent(new Event('online')));
+  assert.equal(await page.evaluate(()=>localStorage.relayGateway),undefined);
+  assert.deepEqual(remote,[]);
+  await scan(payload);
+  await page.click('#bind button:last-child');
+  await page.waitForSelector('#board').catch(async e => {
+    console.error('Pairing failed:',await page.textContent('#notice'),remote);
+    throw e;
+  });
+  assert.equal((await qr.read()).split(' ')[0],'QR');
+  assert.equal(await qr.read(),'OK');
+  assert.equal(await page.evaluate(()=>localStorage.relayGateway),ip);
+  assert(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes(payload.split(':')[2].toLowerCase()));
+  // Mock Android's main-frame WebMessage acknowledgement on cold start.
+  await page.addInitScript(()=>{
+    window.RelayGateway = {postMessage(value) {
+      window.pinned = value;
+      this.onmessage({data:'ok'});
+    }};
+  });
+  await page.reload();
+  await page.waitForSelector('#board');
+  assert.equal(await page.evaluate(()=>window.pinned),ip);
+  const before = remote.length;
+  await scan(payload.replace(ip,'1.1.1.1'));
+  assert.match(await page.textContent('#notice'),/已拒绝/);
+  assert.equal(remote.length,before);
+  await page.close();
+  console.log('OK: universal pairing, cancel, legacy QR, cold start and pin mismatch');
 }
 async function run(browser) {
   const page = await browser.newPage({viewport:{width:390,height:805}, isMobile:true, hasTouch:true, locale:'zh-CN'});
@@ -128,7 +203,7 @@ async function run(browser) {
   await page.evaluate(async text => {
     await loadDecoder();
     if (typeof window.jsQR !== 'function') throw Error('missing local decoder');
-    return keyLogin(scanPayload(text));
+    return enroll(scanPayload(text));
   }, payload);
   assert.equal((await qr.read()).split(' ')[0], 'QR');
   assert.equal(await qr.read(), 'OK');
@@ -138,8 +213,9 @@ async function run(browser) {
   await page.reload();
   await page.waitForSelector('#keyLogin');
   assert.deepEqual(errors,[]);
+  await universalPair(browser);
 }
 (async () => {
   const browser = await chromium.launch({args:['--host-resolver-rules=MAP * ~NOTFOUND']});
   try { await run(browser); } finally { await browser.close(); }
-})().catch(err => { console.error(err); process.exitCode = 1; });
+})().catch(err => { console.error(err); process.exit(1); });

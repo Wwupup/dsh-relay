@@ -1,13 +1,16 @@
 'use strict';
-let bearer = '';
+let bearer = '', gateway = '';
 const $ = id => document.getElementById(id);
 const notice = message => $('notice').textContent = message;
 // This script only runs in the packaged dashboard, never in a DSH document.
-const request = (path, data, timeout = 12000, options = {}) => fetch(gateway+'/_relay/v3'+path, {
-    method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
-    signal:options.signal || AbortSignal.timeout(timeout),
-    headers:bearer ? {Authorization:`Bearer ${bearer}`} : {}, body:new URLSearchParams(data || {})
-});
+function request(path, data, timeout = 12000, options = {}) {
+    if (!gateway) throw Error('gateway');
+    return fetch(gateway+'/_relay/v3'+path, {
+        method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
+        signal:options.signal || AbortSignal.timeout(timeout),
+        headers:bearer ? {Authorization:`Bearer ${bearer}`} : {}, body:new URLSearchParams(data || {})
+    });
+}
 let generation = 0, layout, mutating = false, timer, connecting = false, recovery;
 let probes, nextProbe = 0;
 function stopProbes() {
@@ -78,7 +81,7 @@ function permitConnection(form, available) {
     button.textContent = '连接';
 }
 function render(rows) {
-    $('trustInfo').textContent = `本机已配对 · ${localStorage.relayFingerprint || ''}`;
+    $('trustInfo').textContent = `网关 ${trustedIP()} · ${localStorage.relayFingerprint || ''}`;
     show(true);
     $('summary').textContent = `${rows.filter(r => r.online).length} / ${rows.length} 台在线 · 中继往返`;
     // Poll without replacing active controls. A redeemed ticket is renewed on return.
@@ -129,7 +132,7 @@ function schedule() {
     if (!document.hidden && !$('board').hidden) timer = setTimeout(refresh, 10000);
 }
 async function refresh(firstPair = false, board, force = false) {
-    if (mutating || connecting || document.hidden) return;
+    if (!gateway || mutating || connecting || document.hidden) return;
     clearTimeout(timer);
     const current = ++generation;
     $('refresh').disabled = $('retry').disabled = true;
@@ -227,7 +230,7 @@ function resume() {
 window.addEventListener('pageshow', event => {
     if (event.persisted) return resume();
     if (generation) return;
-    if (localStorage.relayLogout || (!window.RelayKey && !localStorage.relayKey)) return show(false);
+    if (!trustedIP() || localStorage.relayLogout || (!window.RelayKey && !localStorage.relayKey)) return show(false);
     keyLogin('', location.pathname === '/' && !history.state?.board);
 });
 window.addEventListener('online', () => refresh(false,undefined,true));

@@ -1,0 +1,159 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - name: Rust and mobile policy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+          python3 mobile/prepare.py
+          test ! -s mobile/gateway.txt
+          cd mobile/src-tauri
+          cargo fmt --all --check
+          cargo clippy --locked -p relay-mobile-core --all-targets -- -D warnings
+          cargo test --locked -p relay-mobile-core
+      - name: Chromium integration (loopback only)
+        run: |
+          npm ci --prefix mobile
+          npm ci --prefix desktop/tests
+          (cd mobile && npx playwright install --with-deps chromium)
+          node desktop/tests/remote.cjs
+          node desktop/tests/pairing.cjs
+          DSH_TOUCH_TEST=1 cargo test --locked -p relay-server mobile_browser -- --ignored --nocapture
+      - name: Verify release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          python3 - <<'PY'
+          import json, os, re, tomllib
+          from pathlib import Path
+          tag = os.environ['GITHUB_REF_NAME']
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag)
+          for path in ('Cargo.toml','mobile/src-tauri/Cargo.toml','mobile/src-tauri/core/Cargo.toml'):
+              data = tomllib.loads(Path(path).read_text())
+              assert data.get('workspace',{}).get('package',data.get('package'))['version'] == tag[1:]
+          assert json.loads(Path('mobile/src-tauri/tauri.conf.template.json').read_text())['version'] == tag[1:]
+          assert json.loads(Path('mobile/harmony/AppScope/app.json5').read_text())['app']['versionName'] == tag[1:]
+          PY
+
+  hosts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - name: Linux static binaries and installer
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --locked --workspace --target "$target"
+          mkdir out
+          for bin in relay-agent relay-server; do
+            cp "target/$target/release/$bin" "out/$bin-linux-x86_64"
+            file "out/$bin-linux-x86_64" | grep -E 'static(-pie|ally) linked'
+          done
+          node scripts/test-install.mjs out/relay-agent-linux-x86_64
+          out/relay-server-linux-x86_64 --version
+      - name: Windows Agent and installer
+        if: runner.os == 'Windows'
+        run: |
+          cargo test --locked -p relay-agent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked --release -p relay-agent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory out
+          Copy-Item target/release/relay-agent.exe out/relay-agent-windows-x86_64.exe
+          node scripts/test-install.mjs out/relay-agent-windows-x86_64.exe
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: hosts-${{ runner.os }}
+          path: out/relay-*
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Universal ARM64 APK (no signing credentials)
+        run: |
+          rustup target add aarch64-linux-android
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.0.12077973'
+          export NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+          bash mobile/build-android.sh --unsigned
+          test ! -s mobile/gateway.txt
+          git diff --exit-code -- mobile/src-tauri/Cargo.lock
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: android-unsigned
+          path: dist/DSH-Relay-android-arm64-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, hosts, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish only the four expected assets and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        run: |
+          files=(relay-agent-linux-x86_64 relay-server-linux-x86_64 relay-agent-windows-x86_64.exe DSH-Relay-android-arm64-unsigned.apk)
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes 'Android APK is unsigned: sign locally before installation. Run chmod +x on Linux binaries. HarmonyOS requires a local build and device signing.' \
+            "${files[@]}" SHA256SUMS

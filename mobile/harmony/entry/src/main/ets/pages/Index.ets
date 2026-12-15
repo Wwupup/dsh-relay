@@ -185,6 +185,15 @@ struct Index {
             result.setResponseMimeType(path.endsWith('.js') ? 'application/javascript' :
               (path.endsWith('.css') ? 'text/css' : 'text/html'));
             switch (path) {
+              // Same-origin subrequest only. A remote document cannot send this
+              // header without a successful CORS preflight (never granted).
+              case 'pin': {
+                const header = event.request.getRequestHeader().find((h: Header) => h.headerKey.toLowerCase() === 'x-relay-gateway');
+                const ok = !event.request.isMainFrame() && this.isDashboard() && header && relay.pin(header.headerValue) === 1;
+                result.setResponseMimeType('text/plain');
+                result.setResponseData(ok ? 'ok' : 'denied');
+                break;
+              }
               case 'index.html': result.setResponseData($rawfile('dashboard/index.html')); break;
               case 'app.js': result.setResponseData($rawfile('dashboard/app.js')); break;
               case 'keys.js': result.setResponseData($rawfile('dashboard/keys.js')); break;

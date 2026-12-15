@@ -68,9 +68,10 @@ python3 scripts/test-linux.py
 
 ## 自动化 UI 与真机验收
 
-在 Linux / WSL 按 [移动端构建说明](../mobile/README.md) 先为构建机设置网关地址。自动化浏览器测试使用回环服务与模拟账号，不使用该地址发起公网连接。
+在 Linux / WSL 按 [移动端构建说明](../mobile/README.md) 生成本地资源，无需公网 IP。自动化浏览器测试使用回环服务与模拟账号，不使用该地址发起公网连接。
 
 ```bash
+python3 mobile/prepare.py
 (cd mobile/src-tauri && cargo test --locked -p relay-mobile-core)
 npm ci --prefix mobile
 npm ci --prefix desktop/tests
@@ -80,6 +81,6 @@ node desktop/tests/remote.cjs
 DSH_TOUCH_TEST=1 cargo test -p relay-server --locked mobile_browser -- --ignored --nocapture
 ```
 
-测试覆盖设备登录、票据、撤销、跨设备 Cookie 分区、HTTP/SSE/WS、远程目录选择和停止请求。需要刷新说明图时在最后一条命令前加 `CAPTURE_UI=1`，只用测试数据生成到 `docs/images/`。
+测试覆盖首次网关确认、取消后重扫、地址不一致拒绝、冷启动、设备登录、票据、撤销、跨设备 Cookie 分区、HTTP/SSE/WS、远程目录选择和停止请求。需要刷新说明图时在最后一条命令前加 `CAPTURE_UI=1`，只用测试数据生成到 `docs/images/`。
 
 **真机另验**：首次扫码和 DSH 授权 → 看板返回 → 强制结束后冷启动 → 选择临时工作区 → 在空白测试会话中生成并停止 → Wi-Fi/蜂窝切换 → 退出 DSH 再启动 → 系统重新登录。未经本人允许不要在真实会话里发送或停止任务。

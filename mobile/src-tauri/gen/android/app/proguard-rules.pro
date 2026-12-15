@@ -19,3 +19,5 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# JNI entry point in src/lib.rs.
+-keep class tech.wwupup.dshrelay.DeviceKey { native <methods>; }

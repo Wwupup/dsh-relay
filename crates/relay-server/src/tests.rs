@@ -427,10 +427,15 @@ async fn trusted_signature_replay_persistence_and_revocation() {
     admin::listen(&app).unwrap();
     let path = store.with_extension("sock");
     let mut cli = BufReader::new(UnixStream::connect(&path).await.unwrap());
-    cli.write_all(b"PAIR\n").await.unwrap();
+    cli.write_all(b"PAIR3\n").await.unwrap();
     let mut invite = String::new();
     cli.read_line(&mut invite).await.unwrap();
-    let (invite, qr) = invite.trim().split_once(' ').unwrap();
+    let (invite, payload) = invite.trim().split_once(' ').unwrap();
+    let qr = payload
+        .strip_prefix(&format!("DSH3:{ADMIN}:"))
+        .unwrap()
+        .to_ascii_lowercase();
+    assert_eq!(qr.len(), 64);
     let rng = SystemRandom::new();
     let alg = &signature::ECDSA_P256_SHA256_ASN1_SIGNING;
     let pkcs8 = signature::EcdsaKeyPair::generate_pkcs8(alg, &rng).unwrap();
@@ -479,7 +484,7 @@ async fn trusted_signature_replay_persistence_and_revocation() {
         401
     );
     assert_eq!(
-        http(addr, ADMIN, "/key/login", "", Some(proof(qr)))
+        http(addr, ADMIN, "/key/login", "", Some(proof(&qr)))
             .await
             .status(),
         401

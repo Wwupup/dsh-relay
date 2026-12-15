@@ -1,0 +1,25 @@
+name: 故障报告 / Bug report
+description: 提交可复现的问题 / Report a reproducible issue
+body:
+  - type: markdown
+    attributes:
+      value: 请勿上传 IP、二维码、配置、令牌、个人会话或完整日志。安全漏洞请按 SECURITY.md 私下报告。Never post secrets, private data or vulnerabilities here.
+  - type: input
+    id: environment
+    attributes:
+      label: 环境 / Environment
+      description: Relay、DSH、操作系统版本与连接模式 / Versions, OS, Desktop or Web
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期与实际结果 / Expected vs actual result
+    validations:
+      required: true

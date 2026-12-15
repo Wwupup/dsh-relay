@@ -14,6 +14,7 @@
 | WSL 报 `Failed to connect to bus` | 使用 `install ... --no-startup`，然后前台运行 `~/.dsh-relay/relay-agent`。这不会让 WSL 在 Windows 重启后自行运行。 |
 | 提示拒绝覆盖配置 | 备份并检查私有目录中的 `agent.toml`，确认设备 ID、网关和模式。不要通过删除整个目录强行安装。 |
 | SSH 提示主机密钥或 sudo 错误 | 在可信渠道重新核对主机身份、账号和 sudo 权限。不要禁用主机指纹校验。 |
+| 无法锁定网关或二维码不匹配 | 核对已保存的 IP，更新 Android 系统 WebView。旧 App 不识别新码时可用 10 位码。切换网关见 [迁移说明](operations.md)。 |
 | 无法打开配对窗口 | 已有配对窗口时先取消或等 3 分钟。手机与服务端地址要一致；手动码只在本次窗口有效。 |
 | 扫码后还要电脑确认 | 这是 DSH 自身授权。恢复桌面窗口，检查右下角或「设置 → 手机连接」，只批准本人匹配的 8 位码。 |
 | 设备在线但连接失败 | 看 `dsh_port`、额外设备公网端口、Caddy 配置和 DSH 认证页。旧版纯文本 `authentication required` 不支持内嵌配对。 |

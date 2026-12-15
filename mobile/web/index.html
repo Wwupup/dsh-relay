@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#f4f6fc" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#101524" media="(prefers-color-scheme:dark)">
 <meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self' https:; img-src 'self'; media-src blob:; base-uri 'none'; frame-src 'none'; form-action https:">
 <title>DSH · 远程访问</title>
 <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="board.css">
 </head>
@@ -48,6 +49,15 @@ DSH Relay</div><button class="quiet" id="signout" hidden>退出登录</button></
     <button class="quiet more" aria-haspopup="dialog">···</button>
   </article>
 </template>
+<dialog id="trust" aria-labelledby="trustTitle">
+  <h2 id="trustTitle">核对网关</h2>
+  <p>仅连接自己管理的网关。请核对电脑上的公网 IPv4，确认后本机将记住这个地址。</p>
+  <form id="bind" method="dialog" autocomplete="off">
+    <input id="address" aria-label="网关 IPv4" inputmode="decimal" placeholder="网关 IPv4" maxlength="15" required>
+    <p id="invalid" role="alert" hidden>请输入有效的公网 IPv4 地址。</p>
+    <div class="tools"><button type="button" id="decline" class="secondary" autofocus>取消</button><button>确认连接</button></div>
+  </form>
+</dialog>
 <dialog id="control" aria-labelledby="question">
   <h2 id="question"></h2><p id="detail"></p>
   <div class="tools"><button id="cancel" class="secondary" autofocus>取消</button><button id="apply"></button></div>

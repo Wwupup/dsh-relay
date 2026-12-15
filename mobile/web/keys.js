@@ -56,8 +56,72 @@ function browserName() {
     }
     return (/iPhone|iPad|Windows|Mac|Linux/i.exec(ua)?.[0] || '个人') + ' 浏览器';
 }
-async function keyLogin(code, autoOpen = false) {
+// The QR is data, never a URL. The native policy independently checks the
+// address and pins it for the lifetime of the process before any remote I/O.
+function publicIPv4(ip) {
+    const parts = ip.split('.').map(Number);
+    if (parts.length !== 4 || parts.join('.') !== ip || !parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) return false;
+    const [a,b,c] = parts;
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
+        (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 ||
+            (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) ||
+        (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+        (a === 203 && b === 0 && c === 113));
+}
+function trustedIP() {
+    return localStorage.relayGateway || fixedIP;
+}
+function confirmGateway(ip, code) {
+    const field = $('address');
+    field.value = ip;
+    field.readOnly = !!ip;
+    $('invalid').hidden = true;
+    $('bind').onsubmit = event => {
+        event.preventDefault();
+        const address = ip || field.value.trim();
+        if (!publicIPv4(address)) { $('invalid').hidden = false; return; }
+        $('trust').close();
+        keyLogin(code, false, address);
+    };
+    $('trust').showModal();
+    if (!ip) field.focus();
+}
+$('decline').onclick = () => $('trust').close();
+$('trust').onclose = () => { if (!$('trust').open) $('bind').onsubmit = null; };
+async function activate(ip) {
+    if (gateway) {
+        if (gateway !== 'https://'+ip) throw Error('gateway');
+        return;
+    }
+    if (fixedIP ? fixedIP !== ip : !publicIPv4(ip)) throw Error('gateway');
+    if (window.RelayGateway) {
+        await new Promise((resolve,reject) => {
+            const timeout = setTimeout(() => reject(Error('gateway')), 4000);
+            window.RelayGateway.onmessage = ({data}) => {
+                clearTimeout(timeout);
+                if (data === 'ok') resolve(); else reject(Error('gateway'));
+            };
+            window.RelayGateway.postMessage(ip);
+        });
+    } else if (!fixedIP) {
+        // ArkWeb answers this locally; no JS interface is exposed to DSH.
+        const res = await fetch('/pin', {mode:'same-origin', redirect:'error', cache:'no-store',
+            headers:{'X-Relay-Gateway':ip}, signal:AbortSignal.timeout(4000)});
+        if (!res.ok || await res.text() !== 'ok') throw Error('gateway');
+    }
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = `connect-src https://${ip}; form-action https://${ip}:*`;
+    document.head.append(policy);
+    localStorage.relayGateway = ip;
+    gateway = 'https://'+ip;
+}
+async function keyLogin(code, autoOpen = false, confirmed = '') {
     if (mutating) return;
+    const ip = trustedIP();
+    if (!ip && !confirmed) return confirmGateway('',code);
+    if (confirmed && ip && confirmed !== ip) return notice('网关地址不一致。');
     mutating = true;
     ++generation;
     let success = false, board;
@@ -68,6 +132,7 @@ async function keyLogin(code, autoOpen = false) {
     $('foot').textContent = code ? '正在连接…' : '正在验证设备密钥…';
     if (scanned) $('scan').lastChild.textContent = ' 正在连接…';
     try {
+        await activate(ip || confirmed);
         const response = await request('/key/challenge',{});
         if (!response.ok) throw Error(String(response.status));
         const nonce = await response.text();
@@ -99,6 +164,7 @@ async function keyLogin(code, autoOpen = false) {
             localStorage.removeItem('relayFingerprint');
         }
         const reasons = {
+            gateway:'无法锁定网关，请检查应用版本和已绑定的地址。',
             missing:'设备未获授权或已被撤销，请重新配对。',
             native:scanned ? '请升级 DSH Relay 后重试，或手动输入配对码。' : '系统密钥暂不可用，请解锁手机后重试。',
             '429':'连续失败过多，当前 IP 已被限制 24 小时。',
@@ -146,8 +212,20 @@ function loadDecoder() {
     return decoder;
 }
 function scanPayload(value) {
-    if (/^DSH2:[A-F0-9]{64}$/i.test(value)) return value.slice(5).toLowerCase();
-    return /^DSH1:\d{10}$/.test(value) ? value.slice(5) : null;
+    const match = /^DSH3:([0-9.]{7,15}):([A-Fa-f0-9]{64})$/.exec(value);
+    if (match && (match[1] === fixedIP || publicIPv4(match[1]))) {
+        return {ip:match[1], code:match[2].toLowerCase()};
+    }
+    if (/^DSH2:[A-F0-9]{64}$/i.test(value) || /^DSH1:\d{10}$/.test(value)) {
+        return {ip:'', code:value.slice(5).toLowerCase()};
+    }
+    return null;
+}
+function enroll({ip,code}) {
+    const pinned = trustedIP();
+    if (!pinned) return confirmGateway(ip,code);
+    if (ip && ip !== pinned) return notice(`二维码与本机绑定的网关 ${pinned} 不符，已拒绝连接。`);
+    return keyLogin(code);
 }
 async function scan() {
     const current = ++scanId;
@@ -175,7 +253,7 @@ async function scan() {
             const payload = value && scanPayload(value);
             if (payload) {
                 stopCamera();
-                return keyLogin(payload);
+                return enroll(payload);
             }
             if (value) $('scanHint').textContent = '不是本次操作所需的二维码。';
             await new Promise(done => setTimeout(done,180));

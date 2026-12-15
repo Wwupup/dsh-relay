@@ -92,7 +92,7 @@ async fn serve(app: App, socket: UnixStream) -> Result<()> {
             out.write_all(line.as_bytes()).await?;
             return Ok(());
         }
-        Some("PAIR") => {
+        Some(command @ ("PAIR" | "PAIR3")) => {
             let qr = common::token();
             let code = format!("{:010}", OsRng.gen_range(0..10_000_000_000u64));
             let (tx, rx) = oneshot::channel();
@@ -107,7 +107,14 @@ async fn serve(app: App, socket: UnixStream) -> Result<()> {
                     claim: tx,
                 });
             }
-            out.write_all(format!("{code} {qr}\n").as_bytes()).await?;
+            // PAIR stays byte-compatible with older local consoles.
+            let payload = if command == "PAIR3" {
+                format!("DSH3:{}:{}", app.config.gateway, qr.to_ascii_uppercase())
+            } else {
+                qr
+            };
+            out.write_all(format!("{code} {payload}\n").as_bytes())
+                .await?;
             let claim = tokio::select! {
                 claim=timeout(Duration::from_secs(180),rx)=>claim??,
                 _=input.next_line()=>return Ok(()),
@@ -202,11 +209,16 @@ pub fn console(path: &Path, manage: bool) -> Result<()> {
         }
         writeln!(socket, "{id}")?;
     } else {
-        writeln!(socket, "PAIR")?;
+        writeln!(socket, "PAIR3")?;
         let invite = receive()?;
-        let (code, secret) = invite.split_once(' ').context("请升级网关")?;
-        let qr = QrCode::new(format!("DSH2:{}", secret.to_ascii_uppercase()))?;
-        println!("请用自己的 DSH Relay 扫码。扫码即授权，切勿分享！3 分钟有效，关闭窗口取消。\n{}\n无法扫码？手动输入 {} {}，再在此处确认。",qr.render::<Dense1x2>().dark_color(Dense1x2::Light).light_color(Dense1x2::Dark).build(),&code[..5],&code[5..]);
+        let (code, payload) = invite.split_once(' ').context("请升级网关")?;
+        let gateway = payload
+            .strip_prefix("DSH3:")
+            .and_then(|v| v.split_once(':'))
+            .context("请升级网关并重启服务")?
+            .0;
+        let qr = QrCode::new(payload)?;
+        println!("网关 {gateway} · 请用自己的 DSH Relay 扫码，核对 IP。切勿分享！3 分钟有效，关闭窗口取消。\n{}\n无法扫码？手动输入 {} {}，再在此处确认。",qr.render::<Dense1x2>().dark_color(Dense1x2::Light).light_color(Dense1x2::Dark).build(),&code[..5],&code[5..]);
         let info = receive()?;
         let mut fields = info.splitn(3, ' ');
         let mode = fields.next().context("无效请求")?;

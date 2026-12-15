@@ -20,8 +20,6 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "tech.wwupup.dshrelay"
-        val gateway = file("../../../../gateway.txt").readText().trim()
-        buildConfigField("String", "RELAY_ORIGIN", "\"https://$gateway\"")
         minSdk = 26
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

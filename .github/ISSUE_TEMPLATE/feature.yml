@@ -1,0 +1,16 @@
+name: 功能建议 / Feature request
+description: 描述你的使用场景 / Describe your use case
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与困难 / What problem are you trying to solve?
+      description: 请勿透露个人信息或网关地址。Do not include personal data or gateway addresses.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的操作流程 / Desired workflow
+    validations:
+      required: true

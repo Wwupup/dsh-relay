@@ -6,7 +6,7 @@
 
 - **服务器**：可信的独占公网 IPv4、Linux x86_64、systemd、支持 ACME `shortlived` IP 证书的 Caddy（验证环境 2.11.4）。准备有 sudo 权限的普通 SSH 账号。仅开放必要的 SSH、TCP 80 和 443。不要开放 17890 或 DSH 的端口。
 - **电脑**：运行一次 DSH Desktop，确认能正常使用，再退出。安装 Node.js 22+，无需全局 npm 包。若只有独立 Web 服务，确认它只监听 `127.0.0.1`，记下端口。
-- **构建机**：Rust 稳定版及 C 工具链；手机端还需要对应 SDK 与签名。已有与该网关匹配的安装包可跳过手机构建。软件包不随 Git 分发。
+- **构建机**：Rust 稳定版及 C 工具链；手机端还需要对应 SDK 与签名。已有可信的已签名通用包可跳过手机构建。软件包不随 Git 分发。
 
 下文 `203.0.113.10` 是文档地址，所有命令都换成自己的 IPv4。先通过可信渠道核对 SSH 主机指纹。不要把服务器密码、令牌或签名文件写进仓库。
 
@@ -51,13 +51,9 @@ node scripts/relay.mjs status
 
 如果使用固定端口 Web，**将安装命令替换为** `node scripts/relay.mjs install ./agent-home.toml --web`。无用户服务管理器时加 `--no-startup` 并按 [电脑端指南](hosts.md) 手动运行。安装完成后重新打开 DSH。确保备份安全，再清理服务器暂存目录中的配置副本和电脑下载的副本。
 
-## 4. 打包手机端（构建机）
+## 4. 安装手机端
 
-```sh
-python3 mobile/prepare.py --gateway 203.0.113.10
-```
-
-Windows 可使用 `python`。这一步把地址保存到本机，生成受限的 Web 来源和 Tauri 配置，不会写入任何电脑令牌。接着按目标系统选择一条路径：
+全新检出默认构建通用包，不用修改源码或预填 IP。已设置过固定地址的构建机请先检查 [构建模式](../mobile/README.md)。按目标系统选择：
 
 - [Android 构建与签名](../mobile/README.md)：Linux / WSL 运行 `bash mobile/build-android.sh`，安装 `dist/DSH-Relay-android-arm64.apk`。
 - [HarmonyOS 构建与签名](../mobile/harmony/README.md)：使用 DevEco Studio 完成授权、签名和安装。未签名 HAP 不能直接安装。
@@ -73,4 +69,4 @@ node scripts/relay.mjs pair
 
 `ping` 应显示网关到电脑的往返时间。命令默认以 `ubuntu` 登录并调用 `sudo -n -u dsh-relay`。若该电脑不应持有 SSH 权限，或 sudo 要求交互密码，改用 [网关终端直接操作](hosts.md#ssh)。
 
-手机打开 App 扫码；若提示 DSH 审批，核对 8 位码后在电脑批准。进入 DSH 后返回看板，确认 `home` 在线，退出再打开确认免重扫。详见 [日常使用](usage.md)。
+手机打开 App 扫码，首次将手机显示的 IPv4 与可信终端上的网关 IP 核对一致后确认；若提示 DSH 审批，核对 8 位码后在电脑批准。进入 DSH 后返回看板，确认 `home` 在线，退出再打开确认免重扫。详见 [日常使用](usage.md)。

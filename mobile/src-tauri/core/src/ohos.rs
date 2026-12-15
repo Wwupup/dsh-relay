@@ -1,5 +1,5 @@
 //! Private ABI for the ArkTS client. No Web/JS bridge or credentials.
-use super::{allowed_remote, Url, GATEWAY};
+use super::{allowed_remote, Url};
 
 fn classify(raw: &str) -> u8 {
     // Reject ambiguous spellings before normalizing with the shared URL parser.
@@ -29,19 +29,16 @@ unsafe extern "C" fn relay_classify(data: *const u8, len: usize) -> u8 {
 
 #[cfg(target_env = "ohos")]
 #[no_mangle]
-extern "C" fn relay_gateway() -> *const u8 {
-    GATEWAY.as_ptr()
-}
-
-#[cfg(target_env = "ohos")]
-#[no_mangle]
-extern "C" fn relay_gateway_len() -> usize {
-    GATEWAY.len()
+unsafe extern "C" fn relay_pin(data: *const u8, len: usize) -> u8 {
+    let bytes = unsafe { std::slice::from_raw_parts(data, len) };
+    std::str::from_utf8(bytes)
+        .ok()
+        .and_then(|ip| ip.parse().ok())
+        .is_some_and(super::pin) as u8
 }
 
 #[test]
 fn origins() {
     assert_eq!(classify("https://tauri.localhost/"), 1);
-    assert_eq!(classify(&format!("https://{GATEWAY}/")), 2);
     assert_eq!(classify("https://tauri.localhost.invalid/"), 0);
 }

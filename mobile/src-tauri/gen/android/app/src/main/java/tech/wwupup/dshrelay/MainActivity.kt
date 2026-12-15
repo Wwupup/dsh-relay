@@ -15,7 +15,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewHistoryChanged(webView: WebView) {
     super.onWebViewHistoryChanged(webView)
     val current = android.net.Uri.parse(webView.url.orEmpty())
-    boardBack?.isEnabled = current.host == android.net.Uri.parse(BuildConfig.RELAY_ORIGIN).host &&
+    boardBack?.isEnabled = current.host != null && current.host == DeviceKey.gateway &&
       (current.path == "/" || !webView.canGoBack())
   }
 

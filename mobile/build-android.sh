@@ -16,6 +16,11 @@ chmod +x src-tauri/gen/android/gradlew
 npm run tauri -- android build --ci --target aarch64 --apk
 input=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
 "$tools/zipalign" -c -P 16 4 "$input"
+if [[ ${1:-} == --unsigned ]]; then
+  mkdir -p ../dist
+  cp "$input" ../dist/DSH-Relay-android-arm64-unsigned.apk
+  exit 0
+fi
 # Store a dedicated personal preview key outside the project, never in the APK.
 # A production release should instead use a separately managed signing service.
 keys="${XDG_DATA_HOME:-$HOME/.local/share}/dsh-relay/preview"
